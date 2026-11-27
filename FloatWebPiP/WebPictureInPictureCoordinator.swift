@@ -316,7 +316,8 @@ final class WebPictureInPictureCoordinator: NSObject {
         let output = SnapshotFrameRenderer.outputSize(for: viewport)
         config.snapshotWidth = NSNumber(value: Double(output.width / max(1, webView.contentScaleFactor)))
         let timeout = DispatchWorkItem { [weak self] in
-            guard let self = self, self.snapshotInFlight, self.snapshotGeneration == generation else { return }
+            guard let self = self, self.snapshotInFlight, self.phase != .stopping,
+                  self.snapshotGeneration == generation else { return }
             // takeSnapshot has no cancellation API. Keep inFlight true until its actual callback.
             self.captureStatus = "网页快照暂未返回；浮窗保留最后一帧，返回 App 后再观察"
             self.stopCaptureTimer()
@@ -330,7 +331,7 @@ final class WebPictureInPictureCoordinator: NSObject {
                 self.snapshotInFlight = false
                 self.snapshotTimeout?.cancel()
                 self.snapshotTimeout = nil
-                guard !self.isShutDown else { return }
+                guard !self.isShutDown, self.phase != .stopping else { return }
                 guard generation == self.snapshotGeneration else {
                     if self.refreshRequested {
                         self.captureSnapshot(warmup: self.phase == .idle)
@@ -463,7 +464,7 @@ extension WebPictureInPictureCoordinator: AVPictureInPictureSampleBufferPlayback
     func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(
         _ pictureInPictureController: AVPictureInPictureController
     ) -> Bool {
-        // There is no separate audio program to continue after PiP is dismissed.
+        // This source carries webpage images only, with no accompanying audio program.
         return true
     }
 }

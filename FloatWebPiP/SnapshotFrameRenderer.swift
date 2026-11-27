@@ -217,7 +217,8 @@ final class SnapshotFrameRenderer {
         }
         displayLayer.enqueue(sample)
         if displayLayer.status == .failed {
-            throw displayLayer.error ?? RenderError.bitmapContext
+            if let layerError = displayLayer.error { throw layerError }
+            throw RenderError.bitmapContext
         }
         return true
     }

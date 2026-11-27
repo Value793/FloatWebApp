@@ -60,5 +60,6 @@ CODE_SIGN_ENTITLEMENTS: ""
 - [实时播放时间范围](https://developer.apple.com/documentation/avkit/avpictureinpicturesamplebufferplaybackdelegate/pictureinpicturecontrollertimerangeforplayback(_:))
 - [invalidatePlaybackState](https://developer.apple.com/documentation/avkit/avpictureinpicturecontroller/invalidateplaybackstate())
 - [skipByInterval 与 completion](https://developer.apple.com/documentation/avkit/avpictureinpicturesamplebufferplaybackdelegate/pictureinpicturecontroller(_:skipbyinterval:completion:))
+- [后台音频状态查询](https://developer.apple.com/documentation/avkit/avpictureinpicturesamplebufferplaybackdelegate/pictureinpicturecontrollershouldprohibitbackgroundaudioplayback(_:))
 
 开始实现前已审视当前技能 catalog 与已装 host/MCP 工具：catalog 无 iOS 开发技能，Android phone MCP 与本任务无关，因此未加载不匹配技能，也未操作手机；使用 glob/read/edit/write 检查与实现、web_fetch 核对 Apple 公开文档。所有产物限制在 FloatWebPiP 目录；没有执行 bash、读取凭据、提交或推送。
