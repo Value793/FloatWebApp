@@ -36,6 +36,21 @@ final class StartupTests: XCTestCase {
         XCTAssertEqual(app.textFields["网页视口高度，160 至 1920 点"].value as? String, "640")
     }
 
+    func testServerMenuPreservesLocalPage() {
+        let app = XCUIApplication()
+        app.launch()
+        assertHomepage(app)
+        app.tabBars.buttons["服务器"].tap()
+        XCTAssertTrue(app.staticTexts["服务器画中画"].exists)
+        XCTAssertTrue(app.textFields["服务器地址"].exists)
+        XCTAssertTrue(app.secureTextFields["服务器 API 密钥"].exists)
+        replaceText(in: app.textFields["服务器地址"], with: "invalid-server")
+        app.buttons["连接并播放"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "检查服务器地址")).firstMatch.exists)
+        app.tabBars.buttons["本地网页"].tap()
+        assertHomepage(app)
+    }
+
     private func assertHomepage(_ app: XCUIApplication) {
         XCTAssertTrue(app.staticTexts["作者：@ZX404"].exists)
         XCTAssertTrue(app.staticTexts["网页画中画"].waitForExistence(timeout: 20))

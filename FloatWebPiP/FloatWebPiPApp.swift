@@ -10,13 +10,13 @@ final class FloatWebPiPApp: UIResponder, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
         let window = UIWindow(frame: UIScreen.main.bounds)
-        window.rootViewController = PiPBrowserViewController()
+        window.rootViewController = PiPRootViewController()
         window.makeKeyAndVisible()
         self.window = window
         return true
     }
 
     func applicationWillTerminate(_ application: UIApplication) {
-        (window?.rootViewController as? PiPBrowserViewController)?.shutdown()
+        (window?.rootViewController as? PiPRootViewController)?.shutdown()
     }
 }

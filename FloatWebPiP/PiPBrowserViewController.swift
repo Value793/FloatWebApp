@@ -39,6 +39,7 @@ final class PiPBrowserViewController: UIViewController, UITextFieldDelegate {
                 completion(false)
                 return
             }
+            self.tabBarController?.selectedViewController = self
             window.makeKeyAndVisible()
             self.view.endEditing(true)
             self.view.layoutIfNeeded()
@@ -56,6 +57,8 @@ final class PiPBrowserViewController: UIViewController, UITextFieldDelegate {
         }
     }
 
+    var onWillStartPictureInPicture: (() -> Void)?
+    func stopPictureInPicture() { pip.stop() }
     func shutdown() { pip.shutdown() }
 
     private func restoreSettings() {
@@ -242,6 +245,7 @@ final class PiPBrowserViewController: UIViewController, UITextFieldDelegate {
     @objc private func startPiP() {
         view.endEditing(true)
         view.layoutIfNeeded()
+        onWillStartPictureInPicture?()
         pip.start()
     }
 
