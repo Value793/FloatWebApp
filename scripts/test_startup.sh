@@ -60,7 +60,6 @@ xcodebuild test \
     -derivedDataPath build/SimulatorDerivedData \
     -resultBundlePath "build/${TARGET}Startup.xcresult" \
     -parallel-testing-enabled NO \
-    ARCHS="$(uname -m)" \
     ONLY_ACTIVE_ARCH=YES \
     CODE_SIGNING_ALLOWED=NO \
     CODE_SIGNING_REQUIRED=NO \
