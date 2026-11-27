@@ -1,0 +1,35 @@
+import SwiftUI
+import Foundation
+
+/// 全局设置：网址 + 悬浮窗尺寸，自动持久化到 UserDefaults。
+final class SettingsStore: ObservableObject {
+    @Published var url: String {
+        didSet { UserDefaults.standard.set(url, forKey: "floatUrl") }
+    }
+    @Published var windowWidth: Double {
+        didSet { UserDefaults.standard.set(windowWidth, forKey: "floatWidth") }
+    }
+    @Published var windowHeight: Double {
+        didSet { UserDefaults.standard.set(windowHeight, forKey: "floatHeight") }
+    }
+
+    init() {
+        self.url = UserDefaults.standard.string(forKey: "floatUrl") ?? ""
+        self.windowWidth = UserDefaults.standard.double(forKey: "floatWidth")
+        self.windowHeight = UserDefaults.standard.double(forKey: "floatHeight")
+
+        // 默认 300 x 450
+        if self.windowWidth <= 0 { self.windowWidth = 300 }
+        if self.windowHeight <= 0 { self.windowHeight = 450 }
+    }
+
+    /// 规范化 URL：无 scheme 时补 https://
+    func normalizedURL() -> URL? {
+        var s = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty else { return nil }
+        if !s.lowercased().hasPrefix("http://") && !s.lowercased().hasPrefix("https://") {
+            s = "https://" + s
+        }
+        return URL(string: s)
+    }
+}

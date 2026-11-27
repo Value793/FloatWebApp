@@ -1,0 +1,45 @@
+name: Build FloatWebApp IPA
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned IPA
+        run: |
+          xcodebuild archive \
+            -project FloatWebApp.xcodeproj \
+            -scheme FloatWebApp \
+            -archivePath build/FloatWebApp.xcarchive \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            -configuration Release
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/FloatWebApp.xcarchive/Products/Applications/FloatWebApp.app Payload/
+          zip -qry FloatWebApp.ipa Payload
+          rm -rf Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: FloatWebApp-IPA
+          path: FloatWebApp.ipa

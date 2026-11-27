@@ -1,0 +1,7 @@
+# .gitignore
+.DS_Store
+build/
+DerivedData/
+*.xcuserstate
+*.xcarchive
+xcuserdata/
