@@ -72,6 +72,9 @@ final class PiPBrowserViewController: UIViewController, UITextFieldDelegate {
     }
 
     private func buildInterface() {
+        let byline = label("作者：@ZX404", size: 11)
+        byline.textAlignment = .center
+        byline.textColor = .secondaryLabel
         let title = label("网页画中画", size: 23, weight: .bold)
         title.accessibilityTraits = .header
         configureField(urlField, placeholder: "http:// 或 https:// 网页地址")
@@ -133,7 +136,7 @@ final class PiPBrowserViewController: UIViewController, UITextFieldDelegate {
         footer.numberOfLines = 3
         footer.textColor = .secondaryLabel
         let root = column([
-            title, addressRow, dimensions, hint, pipRow, browserStatus, viewportView, captureStatus, footer
+            byline, title, addressRow, dimensions, hint, pipRow, browserStatus, viewportView, captureStatus, footer
         ], spacing: 7)
         root.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(root)

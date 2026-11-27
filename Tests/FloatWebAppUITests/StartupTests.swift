@@ -53,6 +53,7 @@ final class StartupTests: XCTestCase {
 
     private func assertHomepage(_ app: XCUIApplication) {
         XCTAssertTrue(app.navigationBars["悬浮网页 · 巨魔版"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["作者：@ZX404"].exists)
         XCTAssertTrue(app.textFields.firstMatch.exists)
         XCTAssertTrue(app.buttons["开启悬浮窗"].exists)
         XCTAssertEqual(app.state, .runningForeground)

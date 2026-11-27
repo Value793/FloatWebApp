@@ -44,6 +44,14 @@ struct ContentView: View {
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }
+            .safeAreaInset(edge: .bottom) {
+                Text("作者：@ZX404")
+                    .font(.footnote)
+                    .foregroundColor(.gray)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(Color(UIColor.systemGroupedBackground))
+            }
             .navigationTitle("悬浮网页 · 巨魔版")
         }
         .navigationViewStyle(.stack)

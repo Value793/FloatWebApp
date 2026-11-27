@@ -188,7 +188,7 @@ final class SnapshotFrameRenderer {
         }
         guard let format = formatDescription else { return false }
         var timing = CMSampleTimingInfo(
-            duration: CMTime(value: 1, timescale: 2),
+            duration: .invalid, // Live snapshots have variable spacing; display immediately.
             presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
             decodeTimeStamp: .invalid
         )

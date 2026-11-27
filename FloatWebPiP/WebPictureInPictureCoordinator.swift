@@ -4,6 +4,11 @@ import CoreMedia
 import UIKit
 import WebKit
 
+private final class CaptureDisplayLinkTarget: NSObject {
+    weak var owner: WebPictureInPictureCoordinator?
+    @objc func tick() { owner?.captureDisplayFrame() }
+}
+
 /// Owns the complete public-API sample-buffer PiP lifecycle.
 /// UI, AVKit mutations and WebKit snapshots are confined to the main queue.
 final class WebPictureInPictureCoordinator: NSObject {
@@ -15,7 +20,10 @@ final class WebPictureInPictureCoordinator: NSObject {
     private var controller: AVPictureInPictureController?
     private var possibleObservation: NSKeyValueObservation?
     private var notificationObservers: [NSObjectProtocol] = []
-    private var timer: Timer?
+    private var timer: CADisplayLink?
+    private let displayLinkTarget = CaptureDisplayLinkTarget()
+    private var outstandingSnapshots: Set<Int> = []
+    private var nextCaptureTime: CFTimeInterval = 0
     private var readinessTimeout: DispatchWorkItem?
     private var snapshotTimeout: DispatchWorkItem?
     private var phase = Phase.idle
@@ -23,6 +31,9 @@ final class WebPictureInPictureCoordinator: NSObject {
     private var foreground = false
     private var snapshotInFlight = false
     private var snapshotGeneration = 0
+    private var snapshotRequestID = 0
+    private var snapshotTimedOut = false
+    private var snapshotRecoveryUsed = false
     // A page/viewport/session change that arrives during takeSnapshot needs a
     // replacement request after the old callback finally returns.
     private var refreshRequested = false
@@ -115,11 +126,20 @@ final class WebPictureInPictureCoordinator: NSObject {
         guard !isShutDown else { return }
         foreground = active
         if active {
+            snapshotRecoveryUsed = false
             if phase == .active && !isPaused {
                 startCaptureTimer()
-                captureSnapshot()
+                if snapshotTimedOut {
+                    recoverTimedOutSnapshot()
+                } else {
+                    captureSnapshot()
+                }
             } else if phase == .idle && pageReady {
-                captureSnapshot(warmup: true)
+                if snapshotTimedOut {
+                    recoverTimedOutSnapshot()
+                } else {
+                    captureSnapshot(warmup: true)
+                }
             }
         } else if phase == .preparing {
             finishSession(message: "准备已取消，请在前台重新开始画中画")
@@ -285,12 +305,12 @@ final class WebPictureInPictureCoordinator: NSObject {
 
     private func startCaptureTimer() {
         guard timer == nil, !isPaused else { return }
-        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
-            self?.captureSnapshot()
-        }
-        timer.tolerance = 0.08
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        displayLinkTarget.owner = self
+        let link = CADisplayLink(target: displayLinkTarget, selector: #selector(CaptureDisplayLinkTarget.tick))
+        let maximum = Float(UIScreen.main.maximumFramesPerSecond)
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, maximum), maximum: maximum, preferred: maximum)
+        link.add(to: .main, forMode: .common)
+        timer = link
     }
 
     private func stopCaptureTimer() {
@@ -298,9 +318,12 @@ final class WebPictureInPictureCoordinator: NSObject {
         timer = nil
     }
 
+    fileprivate func captureDisplayFrame() { captureSnapshot() }
+
     private func captureSnapshot(warmup: Bool = false) {
         precondition(Thread.isMainThread)
-        guard !isShutDown, pageReady, !snapshotInFlight,
+        guard !isShutDown, pageReady, !snapshotInFlight, outstandingSnapshots.count < 2,
+              CACurrentMediaTime() >= nextCaptureTime,
               let webView = webView, let renderer = renderer,
               webView.bounds.width > 0, webView.bounds.height > 0 else { return }
         let live = phase == .preparing || phase == .starting || phase == .active
@@ -309,6 +332,10 @@ final class WebPictureInPictureCoordinator: NSObject {
         }
         refreshRequested = false
         snapshotInFlight = true
+        snapshotTimedOut = false
+        snapshotRequestID += 1
+        let requestID = snapshotRequestID
+        outstandingSnapshots.insert(requestID)
         let generation = snapshotGeneration
         let viewport = webView.bounds.size
         let config = WKSnapshotConfiguration()
@@ -316,22 +343,30 @@ final class WebPictureInPictureCoordinator: NSObject {
         let output = SnapshotFrameRenderer.outputSize(for: viewport)
         config.snapshotWidth = NSNumber(value: Double(output.width / max(1, webView.contentScaleFactor)))
         let timeout = DispatchWorkItem { [weak self] in
-            guard let self = self, self.snapshotInFlight, self.phase != .stopping,
-                  self.snapshotGeneration == generation else { return }
-            // takeSnapshot has no cancellation API. Keep inFlight true until its actual callback.
-            self.captureStatus = "网页快照暂未返回；浮窗保留最后一帧，返回 App 后再观察"
+            guard let self = self, self.snapshotInFlight, self.snapshotRequestID == requestID,
+                  self.phase != .stopping else { return }
+            // WKWebView snapshots cannot be cancelled; one replacement is allowed per foreground cycle.
+            self.snapshotTimedOut = true
+            self.captureStatus = "网页快照超时，正在尝试恢复刷新；浮窗暂显最后一帧"
             self.stopCaptureTimer()
             self.notifyState()
+            if self.foreground && !self.snapshotRecoveryUsed {
+                self.recoverTimedOutSnapshot()
+            }
         }
         snapshotTimeout = timeout
         DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: timeout)
         webView.takeSnapshot(with: config) { [weak self] image, error in
             Self.onMain {
                 guard let self = self else { return }
+                self.outstandingSnapshots.remove(requestID)
+                guard self.snapshotRequestID == requestID else { return }
                 self.snapshotInFlight = false
+                self.snapshotTimedOut = false
                 self.snapshotTimeout?.cancel()
                 self.snapshotTimeout = nil
                 guard !self.isShutDown, self.phase != .stopping else { return }
+                if self.phase == .active && !self.isPaused { self.startCaptureTimer() }
                 guard generation == self.snapshotGeneration else {
                     if self.refreshRequested {
                         self.captureSnapshot(warmup: self.phase == .idle)
@@ -340,6 +375,7 @@ final class WebPictureInPictureCoordinator: NSObject {
                 }
                 self.refreshRequested = false
                 guard let image = image, error == nil else {
+                    self.nextCaptureTime = CACurrentMediaTime() + 1
                     self.captureStatus = "网页快照失败：\(error?.localizedDescription ?? "系统未返回图像")；可能保留最后一帧"
                     if !self.foreground { self.stopCaptureTimer() }
                     self.notifyState()
@@ -352,11 +388,11 @@ final class WebPictureInPictureCoordinator: NSObject {
                         if !self.foreground {
                             self.captureStatus = "后台快照已返回；系统仍可能冻结后续刷新"
                         } else if self.phase == .idle {
-                            self.captureStatus = "源预览已更新；开始画中画后以约 2 帧/秒更新"
+                            self.captureStatus = "源预览已更新；画中画按屏幕最高刷新节奏抓帧"
                         } else if self.isPaused {
                             self.captureStatus = "网页图像更新已暂停；当前源预览已保留"
                         } else {
-                            self.captureStatus = "网页图像更新中（目标约 2 帧/秒）"
+                            self.captureStatus = "网页图像更新中（最高刷新节奏，实际受截图速度影响）"
                         }
                         if firstFrame { self.controller?.invalidatePlaybackState() }
                         if self.phase == .idle { self.statusText = "网页首帧就绪，可开始画中画" }
@@ -366,6 +402,7 @@ final class WebPictureInPictureCoordinator: NSObject {
                         }
                     }
                 } catch {
+                    self.nextCaptureTime = CACurrentMediaTime() + 1
                     self.captureStatus = "网页图像转换失败：\(error.localizedDescription)"
                 }
                 self.notifyState()
@@ -373,9 +410,26 @@ final class WebPictureInPictureCoordinator: NSObject {
         }
     }
 
+    private func recoverTimedOutSnapshot() {
+        guard snapshotTimedOut, snapshotInFlight, !isShutDown, phase != .stopping,
+              outstandingSnapshots.count < 2, !snapshotRecoveryUsed else { return }
+        snapshotRequestID += 1
+        snapshotInFlight = false
+        snapshotTimedOut = false
+        snapshotRecoveryUsed = true
+        snapshotTimeout?.cancel()
+        snapshotTimeout = nil
+        refreshRequested = true
+        captureSnapshot(warmup: phase == .idle)
+    }
+
     private func finishSession(message: String) {
         precondition(Thread.isMainThread)
         phase = .idle
+        snapshotRequestID += 1
+        snapshotInFlight = false
+        snapshotTimedOut = false
+        snapshotRecoveryUsed = false
         refreshRequested = false
         snapshotGeneration += 1
         readinessTimeout?.cancel()
@@ -418,7 +472,8 @@ extension WebPictureInPictureCoordinator: AVPictureInPictureSampleBufferPlayback
             self.renderer?.setPlaying(playing)
             if playing {
                 self.startCaptureTimer()
-                self.captureSnapshot()
+                if self.snapshotTimedOut { self.recoverTimedOutSnapshot() }
+                else { self.captureSnapshot() }
             } else {
                 self.stopCaptureTimer()
                 self.captureStatus = "网页图像更新已暂停；网页本身仍可在 App 内交互"

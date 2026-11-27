@@ -2,20 +2,20 @@
 
 独立 UIKit App，最低 iOS 15，面向 iPhone 竖屏。使用系统公开的 sample-buffer Picture in Picture API，可由常规开发或分发证书签名。此目录没有 TrollStore 依赖、私有 entitlement 或桥接头。
 
-输入完整的 `http://` / `https://` 地址并点“打开”。在主页输入网页视口宽、高后点“应用尺寸”；宽为 240–1920 点，高为 160–1920 点。下方 WKWebView 可直接点按、输入、缩放和滚动，整个逻辑视口按比例缩放以适应预览区域。应用视口、切换 PiP、系统浮窗调整尺寸及快照计时器均保留当前页面，不触发强制重载；“打开”和新窗口链接是明确的导航操作。
+输入完整的 `http://` / `https://` 地址并点“打开”。在主页输入网页视口宽、高后点“应用尺寸”；宽为 240–1920 点，高为 160–1920 点。下方 WKWebView 可直接点按、输入、缩放和滚动，整个逻辑视口按比例缩放以适应预览区域。应用视口、切换 PiP、系统浮窗调整尺寸及快照调度均保留当前页面，不触发强制重载；“打开”和新窗口链接是明确的导航操作。
 
 点“开始画中画”后，App 激活播放音频会话，提交首帧并观察系统 `isPictureInPicturePossible`，就绪后才调用 `startPictureInPicture()`。页面上有真实可见的源预览层，请保持它在窗口中。点“停止”或关闭系统浮窗会停止快照、释放图像池并停用所持有的音频会话，网页仍保留在 App 内。
 
 **浮窗本体展示网页图像。网页点按、输入和滚动要返回 App 操作。** 系统决定 PiP 的最终大小、位置、宽高比限制与控制按钮，主页设置的是网页布局视口，并非固定浮窗尺寸。
 
-**后台网页可能被冻结或暂停快照，PiP 可能只保留最后一帧。** 音频后台模式和 PiP 没有给予 WKWebView 持续后台运行权限；这里没有静音音频循环、后台任务续期、私有权限注入或后台刷新承诺。快照回调可能停滞，代码始终等实际回调后才解除 `snapshotInFlight`，超时只显示状态并停止重复调度，不伪造“已取消”的回调。回到前台后会尝试恢复更新。受保护视频、DRM、WebGL 和个别页面的截图内容取决于 WebKit/系统支持。
+**后台网页可能被冻结或暂停快照，PiP 可能只保留最后一帧。** 音频后台模式和 PiP 没有给予 WKWebView 持续后台运行权限；这里没有静音音频循环、后台任务续期、私有权限注入或后台刷新承诺。正常情况下仅有一个逻辑在途快照；`takeSnapshot` 请求没有取消接口，5 秒超时后停止显示链调度，前台可废弃旧请求的结果并尝试一次替代快照，回到前台会重置这次恢复机会。旧请求继续计入实际未回调请求，连同替代请求总计最多两个；收到真实回调后才从实际计数移除，迟到的旧结果会被丢弃。回到前台后会尝试恢复更新。受保护视频、DRM、WebGL 和个别页面的截图内容取决于 WebKit/系统支持。
 
 ## 源码与状态处理
 
 - `FloatWebPiPApp.swift`：独立 `@main`、UIApplicationDelegate 与主窗口；使用传统 AppDelegate 生命周期，不需要 SceneDelegate 或 storyboard。
 - `PiPBrowserViewController.swift`：中文界面、严格 http/https 地址校验、视口设置持久化、可交互 WKWebView、导航与 HTTP 错误、网页进程终止提示；没有自动错误重载。
 - `SnapshotFrameRenderer.swift`：可见 `AVSampleBufferDisplayLayer` 源视图、视口缩放、BGRA `CVPixelBufferPool`、带主机时钟 PTS 的 `CMSampleBuffer`。输出最大边约 1024 像素，使用偶数尺寸与最多 4 个图像缓冲，遇背压丢弃当次帧。
-- `WebPictureInPictureCoordinator.swift`：`ContentSource(sampleBufferDisplayLayer:playbackDelegate:)`、约 2fps 主线程快照、单次在途保护、KVO 就绪检查、准备超时、播放/暂停、停止和音频中断清理、恢复 App 界面。
+- `WebPictureInPictureCoordinator.swift`：`ContentSource(sampleBufferDisplayLayer:playbackDelegate:)`、主线程 `CADisplayLink` 快照调度，`preferredFrameRateRange` 以屏幕 `maximumFramesPerSecond` 为最大值与首选值，最低值为屏幕上限与 30 中较小者。该设置表示调度目标，实际快照帧率受 WebKit 截图速度、系统调度与渲染背压影响，并不保证达到屏幕刷新率。正常快照串行，超时替代期间实际未回调请求最多两个；另有 KVO 就绪检查、准备超时、播放/暂停、停止和音频中断清理、恢复 App 界面。后台网页是否继续运行仍由 iOS/WebKit 决定。
 - `Info.plist`：构建变量形式的 bundle 标识/名称/版本，`UIBackgroundModes = [audio]`，允许 HTTP Web 内容，竖屏和 arm64。
 
 五个必选 `AVPictureInPictureSampleBufferPlaybackDelegate` 方法均实现；直播时间范围在首帧前返回 `.invalid`，有画面后返回 `CMTimeRange(start: .zero, duration: .positiveInfinity)`，没有时间轴跳转。开始、暂停、停止及首帧状态变化调用 `invalidatePlaybackState()`；跳转请求始终调用 completion。同步播放状态查询由锁保护，WebKit、UIKit 与 AVKit 的变更在主队列执行。源层保留最后图像，停止后清空排队帧和像素池；后台无音频节目需要延续，后台音频禁止查询返回 true。
@@ -44,14 +44,14 @@ CODE_SIGN_ENTITLEMENTS: ""
 
 ## 设备验收清单与当前验证范围
 
-本实现当前仅做源文件结构和公开 API 对照检查，尚未执行 Xcode 编译、签名导出或 iPhone 真机验证。集成后应在支持 PiP 的真实 iPhone 上完成：
+历史 build3 已完成 CI 编译与启动检查；这些结果属于 build3，未据此认定当前 build4 改动已通过构建或真机验收。当前 build4 的编译、签名导出及设备表现仍待验证。用户自报设备为 iPhone 16 Pro Max、iOS 27.3，此设备与系统信息尚未独立核验。集成后应在支持 PiP 的真实 iPhone 上完成：
 
 1. 验证 https、普通 http、错误协议、无主机、无效端口与空地址；验证尺寸上下界和非整数输入。
 2. 打开可滚动页面，输入表单后修改视口并开始/停止 PiP，确认没有意外重载，源预览在屏幕中真实可见。
 3. 验证首帧与系统就绪前等待、系统不允许 PiP 的错误提示、停止准备，以及运行中的关闭/暂停/恢复。
 4. 验证前后台切换；记录后台持续刷新或最后一帧的实际表现，确认 UI 提示与实际情况一致。
 5. 验证网络错误、HTTP 4xx/5xx、网页进程终止、快照错误、音频中断，以及系统浮窗返回 App。
-6. 检查关闭 PiP 后无快照定时器持续运行，音频会话释放，第二次启动重新准备首帧。
+6. 检查关闭 PiP 后显示链调度已停止，音频会话释放，第二次启动重新准备首帧；验证正常快照串行、5 秒超时替代与迟到回调丢弃，实际未回调请求始终最多两个。
 
 ## 已核对的公开 API
 

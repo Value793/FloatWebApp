@@ -134,7 +134,7 @@ static const CGFloat FWMinHeight = 180;
     self.prefs = [FWOverlayPrefs loadFromStandardDefaults];
     self.container.frame = [self clampedFrame:CGRectMake(self.prefs.originX, self.prefs.originY,
                                                          self.prefs.width, self.prefs.height)];
-    self.view.hidden = NO;
+    [self setOverlayHidden:NO];
     [self loadURL];
 }
 
