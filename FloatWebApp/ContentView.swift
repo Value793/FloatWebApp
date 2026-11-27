@@ -73,6 +73,7 @@ struct ContentView: View {
     }
 
     private func launch() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         settings.url = urlInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = settings.normalizedURL() else {
             fail("请输入有效的 http 或 https 网站地址")

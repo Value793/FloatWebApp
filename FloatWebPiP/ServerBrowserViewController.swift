@@ -109,6 +109,7 @@ final class ServerBrowserViewController: UIViewController, AVPlayerViewControlle
 
     @objc private func startSession() {
         guard !pending, remote == nil else { return }
+        endEditing()
         guard let base = webURL(endpoint.text ?? ""),
               let target = URL(string: (address.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)),
               ["http", "https"].contains(target.scheme?.lowercased() ?? ""), target.host != nil,

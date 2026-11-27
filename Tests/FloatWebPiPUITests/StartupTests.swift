@@ -52,8 +52,8 @@ final class StartupTests: XCTestCase {
     }
 
     private func assertHomepage(_ app: XCUIApplication) {
-        XCTAssertTrue(app.staticTexts["作者：@ZX404"].exists)
         XCTAssertTrue(app.staticTexts["网页画中画"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["作者：@ZX404"].exists)
         XCTAssertTrue(app.textFields["网页地址"].exists)
         XCTAssertTrue(app.buttons["应用尺寸"].exists)
         XCTAssertTrue(app.buttons["开始画中画"].exists)

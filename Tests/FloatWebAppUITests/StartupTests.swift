@@ -26,7 +26,8 @@ final class StartupTests: XCTestCase {
         address.tap()
         let existing = address.value as? String ?? ""
         address.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count))
-        address.typeText("http://")
+        address.typeText("http://" + XCUIKeyboardKey.return.rawValue)
+        XCTAssertEqual(address.value as? String, "http://")
         app.buttons["开启悬浮窗"].tap()
         let alert = app.alerts["悬浮网页"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
