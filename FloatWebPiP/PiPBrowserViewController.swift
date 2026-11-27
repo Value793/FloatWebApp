@@ -92,12 +92,13 @@ final class PiPBrowserViewController: UIViewController, UITextFieldDelegate {
         heightField.keyboardType = .numberPad
         widthField.accessibilityLabel = "网页视口宽度，240 至 1920 点"
         heightField.accessibilityLabel = "网页视口高度，160 至 1920 点"
-        widthField.widthAnchor.constraint(equalTo: heightField.widthAnchor).isActive = true
         let sizeLabel = label("视口", size: 13)
         sizeLabel.setContentHuggingPriority(.required, for: .horizontal)
         let apply = button("应用尺寸", action: #selector(applyViewport))
         apply.widthAnchor.constraint(equalToConstant: 78).isActive = true
         let dimensions = row([sizeLabel, widthField, label("×", size: 14), heightField, apply])
+        // Both fields must share an ancestor before activating a cross-view constraint.
+        widthField.widthAnchor.constraint(equalTo: heightField.widthAnchor).isActive = true
         dimensions.heightAnchor.constraint(equalToConstant: 36).isActive = true
         let hint = label("宽 240–1920、高 160–1920 点；浮窗最终尺寸由系统决定。", size: 11)
         hint.numberOfLines = 2

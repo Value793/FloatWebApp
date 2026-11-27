@@ -11,8 +11,8 @@ settings:
     CODE_SIGNING_REQUIRED: "NO"
     CODE_SIGN_IDENTITY: ""
     DEVELOPMENT_TEAM: ""
-    MARKETING_VERSION: "1.1"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "1.1.1"
+    CURRENT_PROJECT_VERSION: "3"
     ARCHS: arm64
     GENERATE_INFOPLIST_FILE: "NO"
     CLANG_ENABLE_OBJC_ARC: "YES"
@@ -28,6 +28,7 @@ targets:
       - path: FloatWebApp/SettingsStore.swift
       - path: FloatWebApp/FWAppDelegate.swift
       - path: FloatWebApp/Overlay
+      - path: Shared/Assets.xcassets
       - path: THIRD_PARTY_NOTICES.md
         buildPhase: resources
       - path: LICENSE-KIF.txt
@@ -35,6 +36,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yg.floatweb
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_FILE: FloatWebApp/Info.plist
         CODE_SIGN_ENTITLEMENTS: FloatWebApp/entitlements.plist
         SWIFT_OBJC_BRIDGING_HEADER: FloatWebApp/FloatWebApp-Bridging-Header.h
@@ -55,9 +57,11 @@ targets:
         excludes:
           - Info.plist
           - README.md
+      - path: Shared/Assets.xcassets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yg.floatweb.pip
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_FILE: FloatWebPiP/Info.plist
     dependencies:
       - sdk: WebKit.framework
@@ -65,3 +69,46 @@ targets:
       - sdk: AVFoundation.framework
       - sdk: CoreMedia.framework
       - sdk: CoreVideo.framework
+  FloatWebPiPUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Tests/FloatWebPiPUITests
+    dependencies:
+      - target: FloatWebPiP
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yg.floatweb.pip.uitests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: FloatWebPiP
+  FloatWebAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Tests/FloatWebAppUITests
+    dependencies:
+      - target: FloatWebApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yg.floatweb.uitests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: FloatWebApp
+schemes:
+  FloatWebApp:
+    build:
+      targets:
+        FloatWebApp: all
+    test:
+      targets:
+        - FloatWebAppUITests
+      gatherCoverageData: false
+  FloatWebPiP:
+    build:
+      targets:
+        FloatWebPiP: all
+    test:
+      targets:
+        - FloatWebPiPUITests
+      gatherCoverageData: false

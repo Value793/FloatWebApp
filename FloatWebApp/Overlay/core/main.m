@@ -128,13 +128,18 @@ static int FWRunOverlay(void)
 
 int main(int argc, char *argv[])
 {
+    // UIKit/XCTest may pass their own arguments during an ordinary app launch.
+    // Interpret configuration/HOME only for our explicit helper commands.
+    BOOL helperMode = argc > 1 &&
+        (strcmp(argv[1], "-overlay") == 0 || strcmp(argv[1], "-check") == 0 ||
+         strcmp(argv[1], "-exit") == 0);
     // Keep WebKit storage in the installing user's data container, even as root.
-    if (argc > 3) {
+    if (helperMode && argc > 3) {
         setenv("HOME", argv[3], 1);
         setenv("CFFIXED_USER_HOME", argv[3], 1);
     }
     @autoreleasepool {
-        if (argc <= 1) return UIApplicationMain(argc, argv, nil, @"FWAppDelegate");
+        if (!helperMode) return UIApplicationMain(argc, argv, nil, @"FWAppDelegate");
         if (argc > 2) FWSetOverlayConfigPath([NSString stringWithUTF8String:argv[2]]);
         @try {
             if (strcmp(argv[1], "-overlay") == 0) return FWRunOverlay();

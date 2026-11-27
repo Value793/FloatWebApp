@@ -15,12 +15,14 @@ final class SettingsStore: ObservableObject {
 
     init() {
         self.url = UserDefaults.standard.string(forKey: "floatUrl") ?? ""
-        self.windowWidth = UserDefaults.standard.double(forKey: "floatWidth")
-        self.windowHeight = UserDefaults.standard.double(forKey: "floatHeight")
+        let savedWidth = UserDefaults.standard.double(forKey: "floatWidth")
+        let savedHeight = UserDefaults.standard.double(forKey: "floatHeight")
 
-        // 默认 300 x 450
-        if self.windowWidth <= 0 { self.windowWidth = 300 }
-        if self.windowHeight <= 0 { self.windowHeight = 450 }
+        // Reject corrupt/non-finite persisted values before SwiftUI/Int conversion.
+        self.windowWidth = savedWidth.isFinite && savedWidth > 0
+            ? min(500, max(150, savedWidth)) : 300
+        self.windowHeight = savedHeight.isFinite && savedHeight > 0
+            ? min(700, max(200, savedHeight)) : 450
     }
 
     /// 规范化 URL：无 scheme 时补 https://
