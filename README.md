@@ -1,55 +1,49 @@
-# 悬浮网页 App（FloatWebApp）— TrollStore 无电脑打包版
+# FloatWeb — 悬浮网页双版本
 
-一个 iOS 应用：打开后输入网址，网页以悬浮小窗显示；主页可设置悬浮窗大小。
-适用于 **TrollStore** 安装，全程用手机操作，无需 Mac。
+输入自定义 http/https 网址，在主页调整尺寸，构建两个独立的 iPhone 安装包。最低编译目标为 iOS 15；巨魔浮窗的适配目标是 iOS 16.1.1 + TrollStore，尚需目标 iPhone 验证显示及触摸。
 
-## 文件结构
+| 安装包 | 安装方式 | 工作方式 |
+| --- | --- | --- |
+| FloatWebApp.ipa | TrollStore | 独立浮窗进程、系统窗口托管、网页交互与拖动缩放 |
+| FloatWebPiP.ipa | 用自己的有效证书重新签名，再安装 | 使用公开 AVKit 画中画展示网页图像，交互请回到 App |
 
-```
-FloatWebApp/
-├── project.yml                    # XcodeGen 工程配置（云端自动生成 .xcodeproj）
-├── .github/workflows/build.yml    # GitHub Actions 自动打包脚本
-├── FloatWebApp/
-│   ├── FloatWebAppApp.swift       # App 入口
-│   ├── ContentView.swift          # 主页：网址 + 尺寸 + 启动
-│   ├── SettingsStore.swift        # 设置持久化
-│   ├── WebView.swift              # WKWebView 封装
-│   ├── FloatWindowView.swift      # 可拖动/缩放/关闭的悬浮窗
-│   ├── FloatPreview.swift         # 模拟器预览
-│   ├── DesktopFloatManager.swift  # 真机桌面悬浮（独立 UIWindow）
-│   └── Info.plist                 # 已配置 ATS 允许任意 http
-```
+两者 bundle ID 分别为 `com.yg.floatweb` 和 `com.yg.floatweb.pip`，可同时安装。
 
-## 无电脑打包 + 安装（TrollStore）
+## 构建
 
-### 第 1 步：上传到 GitHub（用手机完成）
+仓库 Actions → **Build FloatWebApp IPA** → **Run workflow**。两项 macOS job 独立归档，完成后下载 `FloatWebApp-IPA` 和 `FloatWebPiP-IPA`。每份产物含 IPA 及 SHA-256；失败时另有构建日志。
 
-用手机浏览器登录 GitHub，新建一个空仓库 `FloatWebApp`，把本目录所有文件上传（或用 Working Copy / GitHub 官方 App 推送）。
+巨魔版本归档后用 macOS `codesign` 作 ad-hoc 签名，嵌入并核对私有 entitlements。TrollStore 安装时再处理 CoreTrust 签名。此 ad-hoc 签名不等同于 Apple 开发者证书。PiP 版本没有私有 entitlements、没有签名证书或 provisioning profile，交给用户的签名工具处理。
 
-### 第 2 步：触发云端打包
+本机有 Xcode + XcodeGen 时，可运行 `xcodegen generate`，然后分别构建 `FloatWebApp` / `FloatWebPiP` scheme。构建目标只纳入各自源码；早期 SwiftUI 入口与应用内窗口示例保留作历史参考，不参与巨魔版编译。
 
-1. 进入仓库 → `Actions` 标签 → 点 `Build FloatWebApp IPA` → `Run workflow`。
-2. macOS 云端会自动：装 XcodeGen → 生成 `.xcodeproj` → `xcodebuild archive` → 打包出 `FloatWebApp.ipa`。
-3. 跑完后到该 workflow 的 `Artifacts` 下载 `FloatWebApp-IPA.zip`，解压得到 `FloatWebApp.ipa`。
+## 巨魔版使用
 
-### 第 3 步：装到 iPhone（TrollStore）
+1. 把 `FloatWebApp.ipa` 传到目标 iPhone，在 TrollStore 中安装。
+2. 打开“悬浮网页”，填写网址，调整宽高，点“开启悬浮窗”。
+3. 收到进程就绪状态后，回主屏幕或切换到其他 App 检查显示。
+4. 拖动顶栏移动浮窗，右下角调整大小，双击顶栏轮换预设尺寸；⟳ 刷新，✕ 关闭。主页也可关闭。
+5. 改网址或尺寸后点“应用网址与尺寸”。SpringBoard 重启后从主页重新开启。
 
-1. 把 `FloatWebApp.ipa` 传到目标 iPhone（AirDrop / 网盘 / 社交软件）。
-2. 在 iPhone 打开 **TrollStore** → `+` / `Install` → 选 ipa。
-3. 装好后桌面出现图标，点开即可。首次打开若提示不受信任：`设置 → 通用 → VPN与设备管理 → 信任`。
+启动失败会回读浮窗进程的错误。进程运行状态不证明 WindowServer 已显示或触摸路由正常；这些行为需目标机确认。普通证书安装应选择 PiP 版。浮窗输入法、旋转、网站视频/DRM及需要摄像头麦克风的页面未作实机验证，当前按竖屏设计。
 
-> TrollStore 永久签名，无需续签、重启不掉签。
+## 画中画版使用
 
-## 能力说明
+1. 用支持的侧载工具及自己的有效证书签名 `FloatWebPiP.ipa`，安装后打开“网页画中画”。
+2. 输入网址，载入网页；主页设置的是网页视口宽高。
+3. 点“开始画中画”，等系统小窗出现，再切换 App。
+4. PiP 的位置与最终尺寸由 iOS 管理。回到 App 可点按、输入、滚动网页，停止后释放会话。
 
-| 功能 | 状态 |
-|------|------|
-| 输入网址，网页悬浮显示 | ✅ |
-| 主页滑块设置悬浮窗大小 | ✅ |
-| 悬浮窗拖动 / 双指缩放 / 关闭 | ✅ |
-| 应用内悬浮 | ✅ |
-| 主屏桌面悬浮（回 Home 仍显示） | ✅ |
-| 覆盖第三方 App（微信/游戏等） | ❌ 需越狱 + SpringBoard Tweak |
+画中画显示网页快照，目标采样约 2 帧/秒。iOS 在后台可能暂停 WKWebView 或快照回调，因此可能只保留最后一帧。受保护视频、部分 GPU 内容和系统禁止快照的页面可能显示空白。这一版本不承诺后台实时网页浏览，也不把主页视口尺寸表述为任意系统浮窗尺寸。
 
-> iOS 系统级限制：任何 App（含 TrollStore 安装的）都无法把自己的窗口悬浮在其它 App 之上。
-> 这是 iOS 安全模型，非签名所能突破；唯一解是越狱 + Tweak（见 `DesktopFloatManager.swift` 内注释路径）。
+## 实现与来源
+
+巨魔版入口为 `FloatWebApp/Overlay/core/main.m`：普通启动进入 UIKit 主页，`-overlay` 分支启动独立进程。主页把设置写入自身容器内的显式配置文件，将路径传给浮窗进程；root 写回时保留原文件所有者。私有框架和函数在运行时加载并检查，避免依赖非公开 SDK 链接存根。
+
+跨 App 托管与触摸构造参考 [Lessica/TrollSpeed](https://github.com/Lessica/TrollSpeed/tree/a609be260c8261ead36509c3bc4ded8479da9c40)（MIT）、FakeTouch 和 [KIF](https://github.com/kif-framework/KIF)（Apache-2.0）。保留的来源说明与许可证见 `THIRD_PARTY_NOTICES.md` 和 `LICENSE-KIF.txt`；修改过的第三方文件在说明中列出。
+
+PiP 版本仅用公开 API，细节见 `FloatWebPiP/README.md`。
+
+## 验证范围
+
+云端编译、归档、签名权限核对、IPA 结构/CRC 校验与 SHA-256 属于可自动验证的项目。iPhone 上的实际安装、浮窗覆盖、网页触摸、后台驻留和 PiP 连续刷新需另行实机验证。仓库与安装包不包含开发者证书、GitHub 凭据或用户网页账号。

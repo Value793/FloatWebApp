@@ -30,6 +30,9 @@ final class SettingsStore: ObservableObject {
         if !s.lowercased().hasPrefix("http://") && !s.lowercased().hasPrefix("https://") {
             s = "https://" + s
         }
-        return URL(string: s)
+        guard let result = URL(string: s),
+              ["http", "https"].contains(result.scheme?.lowercased() ?? ""),
+              let host = result.host, !host.isEmpty else { return nil }
+        return result
     }
 }

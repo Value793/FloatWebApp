@@ -5,14 +5,16 @@ import WebKit
 struct FloatWindowView: View {
     let url: URL
     let initialSize: CGSize
+    let onClose: () -> Void
 
     @State private var offset: CGSize = .zero
     @State private var size: CGSize
     @GestureState private var dragOffset: CGSize = .zero
 
-    init(url: URL, initialSize: CGSize) {
+    init(url: URL, initialSize: CGSize, onClose: @escaping () -> Void = {}) {
         self.url = url
         self.initialSize = initialSize
+        self.onClose = onClose
         _size = State(initialValue: initialSize)
     }
 
@@ -74,17 +76,6 @@ struct FloatWindowView: View {
     }
 
     private func close() {
-        if let scene = UIApplication.shared.connectedScenes
-            .compactMap({ $0 as? UIWindowScene }).first,
-           let host = scene.windows.first(where: { $0.isKeyWindow }) {
-            // 找到挂载的 hosting view 并移除
-            host.subviews.forEach { v in
-                if v is UIHostingController<FloatWindowView>.View ||
-                   v.superview === host {
-                    // 简化：由父级负责移除
-                    _ = v
-                }
-            }
-        }
+        onClose()
     }
 }

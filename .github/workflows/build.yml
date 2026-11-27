@@ -5,41 +5,86 @@ on:
   push:
     branches: [main, master]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: floatweb-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: macos-latest
+    name: Build ${{ matrix.target }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [FloatWebApp, FloatWebPiP]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          if ! command -v xcodegen >/dev/null; then
+            brew install xcodegen
+          fi
+          xcodebuild -version
+          xcodegen --version
 
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build unsigned IPA
+      - name: Archive for iPhone
+        env:
+          TARGET: ${{ matrix.target }}
+        shell: bash
         run: |
+          set -euo pipefail
+          mkdir -p build
           xcodebuild archive \
             -project FloatWebApp.xcodeproj \
-            -scheme FloatWebApp \
-            -archivePath build/FloatWebApp.xcarchive \
+            -scheme "$TARGET" \
+            -archivePath "build/$TARGET.xcarchive" \
             -destination 'generic/platform=iOS' \
+            -configuration Release \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
-            -configuration Release
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            | tee "build/$TARGET.log"
 
-      - name: Package IPA
+      - name: Sign TrollStore entitlements and package
+        env:
+          TARGET: ${{ matrix.target }}
+        shell: bash
         run: |
-          mkdir -p Payload
-          cp -R build/FloatWebApp.xcarchive/Products/Applications/FloatWebApp.app Payload/
-          zip -qry FloatWebApp.ipa Payload
-          rm -rf Payload
+          set -euo pipefail
+          APP="build/$TARGET.xcarchive/Products/Applications/$TARGET.app"
+          test -d "$APP"
+          if [ "$TARGET" = FloatWebApp ]; then
+            python3 scripts/sign_trollstore.py "$APP" FloatWebApp/entitlements.plist
+          fi
+          python3 scripts/package_ipa.py "$APP" "build/$TARGET.ipa"
+          shasum -a 256 "build/$TARGET.ipa" > "build/$TARGET.ipa.sha256"
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: FloatWebApp-IPA
-          path: FloatWebApp.ipa
+          name: ${{ matrix.target }}-IPA
+          path: |
+            build/${{ matrix.target }}.ipa
+            build/${{ matrix.target }}.ipa.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}-build-log
+          path: build/${{ matrix.target }}.log
+          if-no-files-found: ignore
+          retention-days: 7
